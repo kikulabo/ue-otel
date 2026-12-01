@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "OtelLite",
+	"Description": "Minimal OpenTelemetry exporter (OTLP/HTTP + JSON) built only on the engine's HTTP and Json modules.",
+	"Category": "Telemetry",
+	"CreatedBy": "kikulabo",
+	"CreatedByURL": "",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": true,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "OtelLite",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

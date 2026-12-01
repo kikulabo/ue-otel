@@ -1,0 +1,29 @@
+# Unreal Engine build / cache output
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+**/Plugins/*/Binaries/
+**/Plugins/*/Intermediate/
+
+# Third Person template code and assets (Epic's, ~134 MB): copy them in from a project created from the template (see README)
+OtelSandbox/Content/
+OtelSandbox/Source/
+
+# Junction to ../../Plugins/OtelLite (the real files are tracked there)
+OtelSandbox/Plugins/OtelLite
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+
+# Local secrets (e.g. auth headers for a hosted OTLP backend)
+*.local.ini
+.env

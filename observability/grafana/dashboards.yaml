@@ -1,0 +1,10 @@
+# Grafana dashboard provider, mounted into otel-lgtm's provisioning folder by compose.yaml.
+apiVersion: 1
+
+providers:
+  - name: "ue-otel"
+    type: file
+    allowUiUpdates: true # edits in the UI are allowed but are lost when the container is recreated
+    options:
+      path: /otel-lgtm/ue-otel-dashboards
+      foldersFromFilesStructure: false

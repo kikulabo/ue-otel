@@ -1,0 +1,6 @@
+# Normalize line endings in the repo; checkout follows the local platform
+* text=auto
+
+# Unreal binary assets (if OtelSandbox content is ever committed)
+*.uasset binary
+*.umap binary

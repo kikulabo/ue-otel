@@ -1,0 +1,331 @@
+{
+  "uid": "ue-otel-overview",
+  "title": "Unreal Engine / OtelLite",
+  "description": "Frame time, per-stage time, hitches and memory sent by the OtelLite plugin (OTLP -> Prometheus), plus recent traces (Tempo).",
+  "tags": ["unreal-engine", "otellite"],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "service.name",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(ue_frame_duration_milliseconds_count, job)",
+        "definition": "label_values(ue_frame_duration_milliseconds_count, job)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "instance",
+        "label": "service.instance.id",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(ue_frame_duration_milliseconds_count{job=\"$service\"}, instance)",
+        "definition": "label_values(ue_frame_duration_milliseconds_count{job=\"$service\"}, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": { "selected": true, "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "FPS",
+      "description": "1000 / average frame time. A ratio of two rates, so it stays correct even when the rate window is only partly filled (start/end of a run).",
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 / (sum(rate(ue_frame_duration_milliseconds_sum{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(ue_frame_duration_milliseconds_count{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: fps",
+          "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "yellow", "value": 30 }, { "color": "green", "value": 60 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "フレーム時間 p99",
+      "description": "99th percentile of ue.frame.duration over the rate interval. 16.7 ms = 60 fps budget.",
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(ue_frame_duration_milliseconds_bucket{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 17 }, { "color": "red", "value": 34 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "ヒッチ（直近 5 分）",
+      "description": "Frames longer than the hitch threshold (HitchThresholdMs, default 50 ms) in the last 5 minutes.",
+      "gridPos": { "h": 4, "w": 4, "x": 10, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum(increase(ue_frame_hitches_total{job=\"$service\", instance=~\"$instance\"}[5m])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 10 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "none", "textMode": "value" }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "物理メモリ",
+      "description": "process.memory.usage",
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        { "refId": "A", "expr": "sum(last_over_time(process_memory_usage_bytes{job=\"$service\", instance=~\"$instance\"}[25s]))" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "decimals": 2, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "テクスチャメモリ",
+      "description": "ue.texture.memory.usage (streaming + non-streaming)",
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        { "refId": "A", "expr": "sum(last_over_time(ue_texture_memory_usage_bytes{job=\"$service\", instance=~\"$instance\"}[25s]))" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "decimals": 2, "color": { "mode": "fixed", "fixedColor": "purple" } },
+        "overrides": []
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "value", "graphMode": "area", "textMode": "value" }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "フレーム時間（p50 / p95 / p99）",
+      "description": "Percentiles of ue.frame.duration. The dashed line is the 60 fps budget (16.7 ms).",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        { "refId": "A", "legendFormat": "p50", "expr": "histogram_quantile(0.50, sum by (le) (rate(ue_frame_duration_milliseconds_bucket{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))" },
+        { "refId": "B", "legendFormat": "p95", "expr": "histogram_quantile(0.95, sum by (le) (rate(ue_frame_duration_milliseconds_bucket{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))" },
+        { "refId": "C", "legendFormat": "p99", "expr": "histogram_quantile(0.99, sum by (le) (rate(ue_frame_duration_milliseconds_bucket{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 5, "showPoints": "never", "thresholdsStyle": { "mode": "dashed" } },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "transparent", "value": null }, { "color": "red", "value": 16.67 } ] }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "ステージ別の平均時間（どこがボトルネックか）",
+      "description": "Average busy time per frame for game / render / rhi threads and the GPU (same source as 'stat unit'), next to the average frame time. The stage closest to 'frame' is the bottleneck.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "frame",
+          "expr": "sum(rate(ue_frame_duration_milliseconds_sum{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])) / sum(rate(ue_frame_duration_milliseconds_count{job=\"$service\", instance=~\"$instance\"}[$__rate_interval]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "{{ue_frame_stage}}",
+          "expr": "sum by (ue_frame_stage) (rate(ue_frame_stage_duration_milliseconds_sum{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])) / sum by (ue_frame_stage) (rate(ue_frame_stage_duration_milliseconds_count{job=\"$service\", instance=~\"$instance\"}[$__rate_interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 0, "showPoints": "never" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "frame" },
+            "properties": [
+              { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "text" } }
+            ]
+          }
+        ]
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["mean"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 8,
+      "type": "heatmap",
+      "title": "フレーム時間の分布",
+      "description": "Histogram buckets of ue.frame.duration over time. Bright cells far up are hitches.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "heatmap",
+          "legendFormat": "{{le}}",
+          "expr": "sum by (le) (increase(ue_frame_duration_milliseconds_bucket{job=\"$service\", instance=~\"$instance\"}[$__rate_interval]))"
+        }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "options": {
+        "calculate": false,
+        "yAxis": { "axisPlacement": "left", "unit": "ms" },
+        "rowsFrame": { "layout": "auto" },
+        "color": { "mode": "scheme", "scheme": "Oranges", "fill": "dark-orange", "scale": "exponential", "exponent": 0.5, "steps": 64, "reverse": false },
+        "cellGap": 1,
+        "filterValues": { "le": 1e-9 },
+        "tooltip": { "mode": "single", "yHistogram": false, "showColorScale": false },
+        "legend": { "show": true }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "ヒッチ回数（10 秒ごと）",
+      "description": "Exact difference of the ue.frame.hitches counter between exports (OtelLite exports every 10 s). increase() would extrapolate and show fractional counts.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        { "refId": "A", "legendFormat": "hitches", "expr": "sum(clamp_min(ue_frame_hitches_total{job=\"$service\", instance=~\"$instance\"} - ue_frame_hitches_total{job=\"$service\", instance=~\"$instance\"} offset 10s, 0))" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0,
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 1, "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false }, "tooltip": { "mode": "single", "sort": "none" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "メモリ",
+      "description": "process.memory.usage / process.memory.virtual / ue.texture.memory.usage",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 22 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        { "refId": "A", "legendFormat": "physical", "expr": "sum(last_over_time(process_memory_usage_bytes{job=\"$service\", instance=~\"$instance\"}[25s]))" },
+        { "refId": "B", "legendFormat": "virtual", "expr": "sum(last_over_time(process_memory_virtual_bytes{job=\"$service\", instance=~\"$instance\"}[25s]))" },
+        { "refId": "C", "legendFormat": "texture ({{ue_texture_pool}})", "expr": "sum by (ue_texture_pool) (last_over_time(ue_texture_memory_usage_bytes{job=\"$service\", instance=~\"$instance\"}[25s]))" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes", "min": 0, "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never" } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "最近のトレース（Tempo）",
+      "description": "Traces from this service.name. Click a trace ID to open it.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 22 },
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "tempo", "uid": "tempo" },
+          "queryType": "traceql",
+          "query": "{ resource.service.name = \"$service\" }",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "options": { "showHeader": true, "cellHeight": "sm" }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "OtelLite 自身のコスト（1 フレームあたり µs）",
+      "description": "otellite.self.time per frame, by operation. record_frame / export_metrics / flush run on the game thread; capture_log runs on whichever thread logged. 1 frame at 60 fps = 16,667 us.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "10s",
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{otellite_operation}}",
+          "expr": "sum by (otellite_operation) (rate(otellite_self_time_microseconds_total{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])) / scalar(sum(rate(ue_frame_duration_milliseconds_count{job=\"$service\", instance=~\"$instance\"}[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "min": 0,
+          "decimals": 2,
+          "custom": { "drawStyle": "bars", "fillOpacity": 70, "lineWidth": 1, "showPoints": "never", "stacking": { "mode": "normal", "group": "A" } }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["mean", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } }
+    }
+  ]
+}

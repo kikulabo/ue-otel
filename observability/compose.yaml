@@ -1,0 +1,27 @@
+# Local OpenTelemetry backend for the Unreal Engine experiments.
+#
+# grafana/otel-lgtm bundles an OTel Collector + Prometheus + Tempo + Loki + Grafana
+# into a single container, which is plenty for a single-PC lab.
+#
+#   docker compose -f observability/compose.yaml up -d
+#   docker compose -f observability/compose.yaml down
+#
+# Ports are bound to 127.0.0.1 only so nothing is exposed to the LAN.
+# Note: because of that, clients should use http://127.0.0.1:4318 rather than
+# http://localhost:4318 (localhost may resolve to ::1 first).
+# Data lives inside the container and is lost on `down` - fine for a lab.
+
+name: ue-otel
+
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.41.1
+    container_name: ue-otel-lgtm
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana UI
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP  <- OtelLite / smoke test send here
+    volumes:
+      # "Unreal Engine / OtelLite" dashboard, loaded automatically at startup
+      - ./grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ue-otel.yaml:ro
+      - ./grafana/dashboards:/otel-lgtm/ue-otel-dashboards:ro
